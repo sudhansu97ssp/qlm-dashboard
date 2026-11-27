@@ -33,8 +33,11 @@ export default function Navbar({
     analytics: 'Analytics & Telemetry',
     customers: 'Customer Directory',
     licenses: 'License Manager',
+    products: 'Product Dashboard',
     audit: 'Security Operations & Audit Trail'
   };
+
+  const isLicensesTab = activeTab === 'licenses';
 
   return (
     <AppBar
@@ -110,8 +113,8 @@ export default function Navbar({
             </span>
           </Tooltip>
 
-          {/* Export Excel Button */}
-          {onOpenExportModal && (
+          {/* Export Excel Button (Hidden on licenses tab where page-level export is present) */}
+          {onOpenExportModal && !isLicensesTab && (
             <Tooltip title="Periodic Excel Export (7d, 15d, 30d, 6m, 1y)">
               <Button
                 variant="outlined"
@@ -140,28 +143,30 @@ export default function Navbar({
             </Tooltip>
           )}
 
-          {/* Primary Create Button */}
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<Plus size={16} />}
-            onClick={onOpenCreateModal}
-            sx={{
-              fontWeight: 700,
-              fontSize: '0.825rem',
-              borderRadius: '9px',
-              px: { xs: 1.5, sm: 2.2 },
-              height: 36,
-              background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.25)',
-              '&:hover': {
-                background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)',
-                boxShadow: '0 6px 18px rgba(37, 99, 235, 0.35)'
-              }
-            }}
-          >
-            <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Create </Box>License Key
-          </Button>
+          {/* Primary Create Button (Hidden on licenses tab where page-level button is present) */}
+          {!isLicensesTab && (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<Plus size={16} />}
+              onClick={onOpenCreateModal}
+              sx={{
+                fontWeight: 700,
+                fontSize: '0.825rem',
+                borderRadius: '9px',
+                px: { xs: 1.5, sm: 2.2 },
+                height: 36,
+                background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
+                boxShadow: '0 4px 14px rgba(37, 99, 235, 0.25)',
+                '&:hover': {
+                  background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)',
+                  boxShadow: '0 6px 18px rgba(37, 99, 235, 0.35)'
+                }
+              }}
+            >
+              <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>Create </Box>License Key
+            </Button>
+          )}
 
           {/* User Account & Logout */}
           <Divider orientation="vertical" flexItem sx={{ height: 24, my: 'auto', borderColor: '#e2e8f0', display: { xs: 'none', sm: 'block' } }} />

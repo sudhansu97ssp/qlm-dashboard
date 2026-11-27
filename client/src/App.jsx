@@ -14,11 +14,13 @@ import LicensesView from './views/LicensesView';
 import ProductsView from './views/ProductsView';
 import AuditLogsView from './views/AuditLogsView';
 import CreateProductModal from './components/CreateProductModal';
+import CreateCustomerModal from './components/CreateCustomerModal';
 import { KeyRound } from 'lucide-react';
 
 import {
   fetchAnalytics,
   fetchCustomers,
+  createCustomer,
   fetchLicenses,
   fetchLicenseById,
   fetchProducts,
@@ -59,6 +61,7 @@ export default function App() {
   // Modals & Inspection State
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [createProductModalOpen, setCreateProductModalOpen] = useState(false);
+  const [createCustomerModalOpen, setCreateCustomerModalOpen] = useState(false);
   const [selectedCustomerForCreate, setSelectedCustomerForCreate] = useState(null);
   const [selectedProductForCreate, setSelectedProductForCreate] = useState(null);
   const [selectedLicense, setSelectedLicense] = useState(null);
@@ -266,6 +269,14 @@ export default function App() {
     return res;
   };
 
+  const handleCreateCustomerSuccess = async (customerData) => {
+    const res = await createCustomer(customerData);
+    const displayName = customerData.company || customerData.fullName || customerData.email;
+    showToast(`Customer "${displayName}" added successfully!`, 'success');
+    loadDashboardData(true);
+    return res;
+  };
+
   // 1. Initial Authentication Checking Screen
   if (isAuthChecking) {
     return (
@@ -394,6 +405,7 @@ export default function App() {
               onResetFilters={handleResetCustomerFilters}
               onGenerateLicenseForCustomer={handleGenerateLicenseForCustomer}
               onViewCustomerLicenses={handleViewCustomerLicenses}
+              onOpenCreateCustomerModal={() => setCreateCustomerModalOpen(true)}
             />
           )}
 
@@ -452,6 +464,13 @@ export default function App() {
         open={createProductModalOpen}
         onClose={() => setCreateProductModalOpen(false)}
         onCreateSuccess={handleCreateProductSuccess}
+      />
+
+      {/* Customer Creation Wizard Modal */}
+      <CreateCustomerModal
+        open={createCustomerModalOpen}
+        onClose={() => setCreateCustomerModalOpen(false)}
+        onCreateSuccess={handleCreateCustomerSuccess}
       />
 
       {/* License Detail Inspector Modal */}

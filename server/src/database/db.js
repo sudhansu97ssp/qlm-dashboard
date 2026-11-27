@@ -478,6 +478,187 @@ export async function fetchCustomerById(customerId) {
   return { ...cust, licenses };
 }
 
+/**
+ * Insert a new customer into the database (live MS SQL Customers table or memoryStore)
+ */
+export async function insertCustomer({
+  company = '',
+  fullName = '',
+  contactName = '',
+  email = '',
+  phone = '',
+  mobile = '',
+  address1 = '',
+  city = '',
+  state = '',
+  country = '',
+  zip = '',
+  notes = ''
+}) {
+  await ensureDbConnected();
+
+  const cleanEmail = (email || '').trim().toLowerCase();
+  if (!cleanEmail) {
+    throw new Error('Customer email is required');
+  }
+
+  const cleanFullName = (fullName || contactName || '').trim();
+  const cleanCompany = (company || '').trim();
+  const cleanPhone = (phone || mobile || '').trim();
+  const cleanMobile = (mobile || phone || '').trim();
+  const cleanCountry = (country || 'Global').trim();
+  const cleanCity = (city || '').trim();
+  const cleanAddress1 = (address1 || '').trim();
+  const cleanState = (state || '').trim();
+  const cleanZip = (zip || '').trim();
+  const cleanNotes = (notes || '').trim();
+
+  const resolved = deriveCustomerNames(cleanCompany, cleanFullName, cleanEmail);
+
+  if (isConnectedToEc2 && pool) {
+    try {
+      if (isNativeQlmDb) {
+        // Check if customer with this email already exists
+        const checkReq = pool.request();
+        checkReq.input('email', sql.NVarChar, cleanEmail);
+        const existingRes = await checkReq.query('SELECT TOP 1 ID, CustomerID, Company, FullName, Email FROM Customers WITH (NOLOCK) WHERE LOWER(Email) = @email');
+
+        if (existingRes.recordset.length > 0) {
+          const ex = existingRes.recordset[0];
+          throw new Error(`A customer with email "${cleanEmail}" already exists (Customer ID: ${ex.ID})`);
+        }
+
+        const insReq = pool.request();
+        insReq.input('company', sql.NVarChar, cleanCompany || resolved.companyName);
+        insReq.input('fullName', sql.NVarChar, cleanFullName || resolved.contactName);
+        insReq.input('email', sql.NVarChar, cleanEmail);
+        insReq.input('phone', sql.NVarChar, cleanPhone);
+        insReq.input('mobile', sql.NVarChar, cleanMobile);
+        insReq.input('address1', sql.NVarChar, cleanAddress1);
+        insReq.input('city', sql.NVarChar, cleanCity);
+        insReq.input('state', sql.NVarChar, cleanState);
+        insReq.input('country', sql.NVarChar, cleanCountry);
+        insReq.input('zip', sql.NVarChar, cleanZip);
+        insReq.input('notes', sql.NVarChar, cleanNotes);
+
+        const result = await insReq.query(`
+          DECLARE @nextCustId INT;
+          SELECT @nextCustId = ISNULL(MAX(CustomerID), 0) + 1 FROM Customers WITH (UPDLOCK, HOLDLOCK);
+
+          INSERT INTO Customers (
+            CustomerID, Company, FullName, Email, Phone, Mobile,
+            Address1, City, State, Country, Zip, Notes,
+            CreationDate, ModifiedDate, IncludeInMailList, PrivacyConsent
+          )
+          OUTPUT INSERTED.ID, INSERTED.CustomerID, INSERTED.CreationDate
+          VALUES (
+            @nextCustId, @company, @fullName, @email, @phone, @mobile,
+            @address1, @city, @state, @country, @zip, @notes,
+            GETUTCDATE(), GETUTCDATE(), 1, 1
+          );
+        `);
+
+        const inserted = result.recordset[0];
+        const newId = inserted.ID;
+
+        await recordAuditLog({
+          action: 'Create Customer',
+          entity: 'Customer',
+          entityId: String(newId),
+          details: `Created new customer account "${resolved.companyName} (${resolved.contactName})" - ${cleanEmail}`
+        });
+
+        return {
+          CustomerID: newId,
+          NativeCustomerID: inserted.CustomerID,
+          CompanyName: cleanCompany || resolved.companyName,
+          Company: cleanCompany || resolved.companyName,
+          ContactName: cleanFullName || resolved.contactName,
+          FullName: cleanFullName || resolved.contactName,
+          CustomerName: cleanFullName || resolved.contactName,
+          Email: cleanEmail,
+          Phone: cleanPhone || '—',
+          Mobile: cleanMobile || '—',
+          Country: cleanCountry || 'Global',
+          City: cleanCity || '',
+          Address1: cleanAddress1,
+          CustomerTier: 'Standard',
+          TotalLicenses: 0,
+          ActiveLicenses: 0,
+          TrialLicenses: 0,
+          SubscriptionLicenses: 0,
+          PermanentLicenses: 0,
+          LicenseModel: 'Standard',
+          Status: 'Active',
+          CreatedAt: inserted.CreationDate || new Date().toISOString()
+        };
+      } else {
+        const nextId = uuidv4();
+        const insReq = pool.request();
+        insReq.input('customerId', sql.NVarChar, nextId);
+        insReq.input('companyName', sql.NVarChar, cleanCompany || resolved.companyName);
+        insReq.input('contactName', sql.NVarChar, cleanFullName || resolved.contactName);
+        insReq.input('email', sql.NVarChar, cleanEmail);
+        insReq.input('phone', sql.NVarChar, cleanPhone);
+        insReq.input('country', sql.NVarChar, cleanCountry);
+        insReq.input('city', sql.NVarChar, cleanCity);
+        insReq.input('tier', sql.NVarChar, 'Standard');
+        insReq.input('status', sql.NVarChar, 'Active');
+
+        await insReq.query(`
+          INSERT INTO Customers (CustomerID, CompanyName, ContactName, Email, Phone, Country, City, CustomerTier, Status, CreatedAt)
+          VALUES (@customerId, @companyName, @contactName, @email, @phone, @country, @city, @tier, @status, GETUTCDATE())
+        `);
+
+        return {
+          CustomerID: nextId,
+          CompanyName: cleanCompany || resolved.companyName,
+          ContactName: cleanFullName || resolved.contactName,
+          Email: cleanEmail,
+          Phone: cleanPhone || '—',
+          Country: cleanCountry,
+          City: cleanCity,
+          CustomerTier: 'Standard',
+          TotalLicenses: 0,
+          ActiveLicenses: 0,
+          Status: 'Active',
+          CreatedAt: new Date().toISOString()
+        };
+      }
+    } catch (err) {
+      console.error('[EC2 DB Query Error] insertCustomer:', err.message);
+      throw err;
+    }
+  }
+
+  // In-memory fallback
+  const nextId = `CUST-${String(memoryStore.customers.length + 1).padStart(3, '0')}`;
+  const newCust = {
+    CustomerID: nextId,
+    CompanyName: cleanCompany || resolved.companyName,
+    Company: cleanCompany || resolved.companyName,
+    ContactName: cleanFullName || resolved.contactName,
+    FullName: cleanFullName || resolved.contactName,
+    CustomerName: cleanFullName || resolved.contactName,
+    Email: cleanEmail,
+    Phone: cleanPhone || '—',
+    Mobile: cleanMobile || '—',
+    Country: cleanCountry || 'Global',
+    City: cleanCity || '',
+    CustomerTier: 'Standard',
+    TotalLicenses: 0,
+    ActiveLicenses: 0,
+    TrialLicenses: 0,
+    SubscriptionLicenses: 0,
+    PermanentLicenses: 0,
+    LicenseModel: 'Standard',
+    Status: 'Active',
+    CreatedAt: new Date().toISOString()
+  };
+  memoryStore.customers.unshift(newCust);
+  return newCust;
+}
+
 export async function fetchLicenses({ search = '', status = '', productId = '', type = '', customerId = '' }) {
   await ensureDbConnected();
   if (isConnectedToEc2 && pool) {
@@ -854,33 +1035,72 @@ export async function insertLicense(licenseData) {
   if (isConnectedToEc2 && pool) {
     try {
       if (isNativeQlmDb) {
-        // Insert into Soraco QLM LicenseKeys table
-        const req = pool.request();
-        req.input('ActivationKey', sql.NVarChar, licenseData.ActivationKey);
-        req.input('UserID', sql.Int, parseInt(licenseData.CustomerID || '1', 10));
-        req.input('ProductID', sql.Int, parseInt(licenseData.ProductID || '1', 10));
-        req.input('NumLicenses', sql.Int, totalActivations);
-        req.input('AvailableLicenses', sql.Int, totalActivations);
+        // If the live QLM Server already created the key record in LicenseKeys, update it to associate CustomerID & parameters
+        const cleanKey = (licenseData.ActivationKey || '').replace(/-/g, '');
+        const formattedKey = licenseData.ActivationKey || '';
+        const checkReq = pool.request();
+        checkReq.input('cleanKey', sql.NVarChar, cleanKey);
+        checkReq.input('formattedKey', sql.NVarChar, formattedKey);
+        const existing = await checkReq.query(`
+          SELECT TOP 1 ID FROM LicenseKeys 
+          WHERE ActivationKey = @cleanKey OR ActivationKey = @formattedKey
+          ORDER BY ID DESC
+        `);
+
         const durationVal = licenseData.durationDays != null
           ? parseInt(licenseData.durationDays, 10)
           : (licenseData.SubscriptionDuration != null ? parseInt(licenseData.SubscriptionDuration, 10) : -1);
-
-        req.input('Duration', sql.Int, durationVal && durationVal > 0 ? durationVal : -1);
-        req.input('ExpiryDate', sql.DateTime, licenseData.ExpiryDate ? new Date(licenseData.ExpiryDate) : null);
-        req.input('Comment', sql.NVarChar, licenseData.Notes || '');
         const modelMap = { 'Permanent': 1, 'Trial': 2, 'Subscription': 3, 'Floating': 4 };
-        req.input('LicenseModel', sql.BigInt, modelMap[modelStr] || 3);
+        const modelCode = modelMap[modelStr] || 3;
 
-        const insertRes = await req.query(`
-          INSERT INTO LicenseKeys (
-            ActivationKey, UserID, ProductID, NumLicenses, AvailableLicenses,
-            SubscriptionDuration, SubscriptionExpiryDate, Comment, LicenseModel, CreationDate, OrderDate, Disabled
-          ) OUTPUT INSERTED.ID VALUES (
-            @ActivationKey, @UserID, @ProductID, @NumLicenses, @AvailableLicenses,
-            @Duration, @ExpiryDate, @Comment, @LicenseModel, GETUTCDATE(), GETUTCDATE(), 0
-          )
-        `);
-        licenseData.LicenseID = insertRes.recordset[0]?.ID || licenseData.LicenseID;
+        if (existing.recordset.length > 0) {
+          const existingId = existing.recordset[0].ID;
+          const updReq = pool.request();
+          updReq.input('id', sql.Int, existingId);
+          updReq.input('UserID', sql.Int, parseInt(licenseData.CustomerID || '-1', 10));
+          updReq.input('NumLicenses', sql.Int, totalActivations);
+          updReq.input('AvailableLicenses', sql.Int, totalActivations);
+          updReq.input('Duration', sql.Int, durationVal && durationVal > 0 ? durationVal : -1);
+          updReq.input('ExpiryDate', sql.DateTime, licenseData.ExpiryDate ? new Date(licenseData.ExpiryDate) : null);
+          updReq.input('Comment', sql.NVarChar, licenseData.Notes || '');
+          updReq.input('LicenseModel', sql.BigInt, modelCode);
+
+          await updReq.query(`
+            UPDATE LicenseKeys 
+            SET UserID = @UserID,
+                NumLicenses = @NumLicenses,
+                AvailableLicenses = @AvailableLicenses,
+                SubscriptionDuration = @Duration,
+                SubscriptionExpiryDate = @ExpiryDate,
+                Comment = @Comment,
+                LicenseModel = @LicenseModel
+            WHERE ID = @id
+          `);
+          licenseData.LicenseID = existingId;
+        } else {
+          // Insert into Soraco QLM LicenseKeys table if not created by server
+          const req = pool.request();
+          req.input('ActivationKey', sql.NVarChar, licenseData.ActivationKey);
+          req.input('UserID', sql.Int, parseInt(licenseData.CustomerID || '1', 10));
+          req.input('ProductID', sql.Int, parseInt(licenseData.ProductID || '1', 10));
+          req.input('NumLicenses', sql.Int, totalActivations);
+          req.input('AvailableLicenses', sql.Int, totalActivations);
+          req.input('Duration', sql.Int, durationVal && durationVal > 0 ? durationVal : -1);
+          req.input('ExpiryDate', sql.DateTime, licenseData.ExpiryDate ? new Date(licenseData.ExpiryDate) : null);
+          req.input('Comment', sql.NVarChar, licenseData.Notes || '');
+          req.input('LicenseModel', sql.BigInt, modelCode);
+
+          const insertRes = await req.query(`
+            INSERT INTO LicenseKeys (
+              ActivationKey, UserID, ProductID, NumLicenses, AvailableLicenses,
+              SubscriptionDuration, SubscriptionExpiryDate, Comment, LicenseModel, CreationDate, OrderDate, Disabled
+            ) OUTPUT INSERTED.ID VALUES (
+              @ActivationKey, @UserID, @ProductID, @NumLicenses, @AvailableLicenses,
+              @Duration, @ExpiryDate, @Comment, @LicenseModel, GETUTCDATE(), GETUTCDATE(), 0
+            )
+          `);
+          licenseData.LicenseID = insertRes.recordset[0]?.ID || licenseData.LicenseID;
+        }
       } else {
         const req = pool.request();
         req.input('LicenseID', sql.NVarChar, licenseData.LicenseID);

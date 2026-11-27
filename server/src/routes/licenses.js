@@ -82,13 +82,27 @@ router.post('/create', async (req, res) => {
     const effectiveNumLicenses = parseInt(numLicenses || seats || 1, 10);
     const parsedDuration = durationDays != null ? parseInt(durationDays, 10) : (duration != null ? parseInt(duration, 10) : null);
 
-    // Call QLM Soraco API
+    // Look up product major/minor versions from products catalog
+    let majorVersion = 1;
+    let minorVersion = 0;
+    try {
+      const allProds = await fetchProducts();
+      const matchedProd = allProds.find(p => String(p.ProductID) === String(productId));
+      if (matchedProd) {
+        majorVersion = parseInt(matchedProd.MajorVersion || '1', 10);
+        minorVersion = parseInt(matchedProd.MinorVersion || '0', 10);
+      }
+    } catch (_) { }
+
+    // Call live QLM Soraco API
     const qlmResult = await createQlmLicense({
       customerName: customer.ContactName,
       customerEmail: customer.Email,
       customerPhone: customer.Phone,
       companyName: customer.CompanyName,
-      productId: productId || 1,
+      productId: productId || 18,
+      majorVersion,
+      minorVersion,
       licenseType: effectiveModel,
       licenseModel: effectiveModel,
       numLicenses: effectiveNumLicenses,

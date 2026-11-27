@@ -35,12 +35,14 @@ export const config = {
 
   // QLM Soraco Web Service API Config
   qlm: {
-    serviceUrl: process.env.QLM_SERVICE_URL || 'https://license.ncircletech.com/nCircle/qlmLicenseServer/qlmservice.asmx',
+    serviceUrl: process.env.QLM_SERVICE_URL || 'https://license.ncircletech.com/qlm/QlmLicenseServer/qlmservice.asmx',
     adminEncryptionKey: process.env.QLM_ADMIN_ENCRYPTION_KEY || '{B2967657-CEE5-4C8D-9817-A1734D8A6ED7}',
     communicationEncryptionKey: process.env.QLM_COMMUNICATION_KEY || '{3F82C3D1-72A0-4C96-A5DF-0D76F87C5D41}',
-    vendorName: process.env.QLM_VENDOR || 'ncircletech',
-    productId: parseInt(process.env.QLM_PRODUCT_ID || '1', 10),
-    majorVersion: parseInt(process.env.QLM_MAJOR_VERSION || '17', 10),
+    vendorName: process.env.QLM_VENDOR || 'QlmAuthenticationProvider',
+    apiUser: process.env.QLM_API_USER || 'ncircleadmin',
+    apiPassword: process.env.QLM_API_PASSWORD || 'Admin@2024',
+    productId: parseInt(process.env.QLM_PRODUCT_ID || '18', 10),
+    majorVersion: parseInt(process.env.QLM_MAJOR_VERSION || '1', 10),
     minorVersion: parseInt(process.env.QLM_MINOR_VERSION || '0', 10)
   },
 

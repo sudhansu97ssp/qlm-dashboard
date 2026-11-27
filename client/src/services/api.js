@@ -1,7 +1,11 @@
 import axios from 'axios';
 
-// Use relative /api to utilize Vite proxy or direct port
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+// Normalize API base URL: defaults to '/api' for Vite dev proxy or appends '/api' if a full backend host is provided
+let rawBaseUrl = (import.meta.env.VITE_API_URL || '/api').trim();
+if (rawBaseUrl.startsWith('http') && !rawBaseUrl.replace(/\/+$/, '').endsWith('/api')) {
+  rawBaseUrl = rawBaseUrl.replace(/\/+$/, '') + '/api';
+}
+const API_BASE_URL = rawBaseUrl;
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -99,6 +103,11 @@ export const fetchCustomers = async (filters = {}) => {
 export const fetchCustomerById = async (id) => {
   const res = await api.get(`/customers/${id}?_t=${Date.now()}`);
   return res.data.data;
+};
+
+export const createCustomer = async (customerData) => {
+  const res = await api.post('/customers', customerData);
+  return res.data;
 };
 
 // Licenses

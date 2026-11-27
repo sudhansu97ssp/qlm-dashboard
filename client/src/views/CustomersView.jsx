@@ -28,7 +28,8 @@ import {
   RotateCcw,
   Phone,
   User,
-  Building2
+  Building2,
+  UserPlus
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 
@@ -38,7 +39,8 @@ export default function CustomersView({
   filters,
   onResetFilters,
   onGenerateLicenseForCustomer,
-  onViewCustomerLicenses
+  onViewCustomerLicenses,
+  onOpenCreateCustomerModal
 }) {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(10);
@@ -70,8 +72,32 @@ export default function CustomersView({
                 Manage customer accounts, organizations, and linked license keys
               </Typography>
             </Box>
-            <Box sx={{ display: 'flex', gap: 1 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
               <Chip label={`${customers.length} Customers`} size="small" sx={{ fontWeight: 600, backgroundColor: '#eff6ff', color: '#2563eb' }} />
+              {onOpenCreateCustomerModal && (
+                <Button
+                  variant="contained"
+                  color="primary"
+                  size="small"
+                  startIcon={<UserPlus size={16} />}
+                  onClick={onOpenCreateCustomerModal}
+                  sx={{
+                    fontWeight: 700,
+                    fontSize: '0.825rem',
+                    borderRadius: '8px',
+                    px: 2,
+                    height: 36,
+                    background: 'linear-gradient(135deg, #2563eb 0%, #3b82f6 100%)',
+                    boxShadow: '0 4px 12px rgba(37, 99, 235, 0.25)',
+                    '&:hover': {
+                      background: 'linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%)',
+                      boxShadow: '0 6px 16px rgba(37, 99, 235, 0.35)'
+                    }
+                  }}
+                >
+                  Add Customer
+                </Button>
+              )}
             </Box>
           </Box>
 
