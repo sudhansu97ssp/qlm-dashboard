@@ -14,7 +14,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
       - key: MSSQL_HOST
         sync: false
       - key: MSSQL_PORT
@@ -47,7 +47,8 @@ services:
   # =======================================================
   # 2. Frontend Static Site (Vite React Dashboard)
   # =======================================================
-  - type: static
+  - type: web
+    runtime: static
     name: qlm-dashboard-frontend
     plan: free
     rootDir: client
@@ -62,4 +63,4 @@ services:
         fromService:
           type: web
           name: qlm-dashboard-backend
-          property: host
+          property: url
