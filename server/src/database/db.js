@@ -37,6 +37,8 @@ let lastConnectionAttempt = null;
 let lastConnectionError = null;
 let isNativeQlmDb = global._isNativeQlmDb || false;
 let connectPromise = null;
+let lastFailedAttemptTime = 0;
+const RETRY_COOLDOWN_MS = 30000; // 30-second cooldown after a failed connection attempt
 
 /**
  * Ensure MS SQL database connection is ready (with serverless connection reuse)
@@ -51,13 +53,23 @@ export async function ensureDbConnected() {
     isNativeQlmDb = global._isNativeQlmDb || false;
     return pool;
   }
+  // If a recent attempt failed, don't hold incoming HTTP requests for another connectTimeout
+  if (Date.now() - lastFailedAttemptTime < RETRY_COOLDOWN_MS) {
+    return null;
+  }
   if (connectPromise) {
     return connectPromise;
   }
   connectPromise = (async () => {
     try {
-      await initDatabase();
+      const res = await initDatabase();
+      if (!res || !res.connected) {
+        lastFailedAttemptTime = Date.now();
+      }
       return pool;
+    } catch (_) {
+      lastFailedAttemptTime = Date.now();
+      return null;
     } finally {
       connectPromise = null;
     }
@@ -101,8 +113,8 @@ export async function initDatabase(customConfig = null) {
       options: {
         encrypt: dbConfig.options?.encrypt ?? false,
         trustServerCertificate: dbConfig.options?.trustServerCertificate ?? true,
-        connectTimeout: dbConfig.options?.connectTimeout || 15000,
-        requestTimeout: dbConfig.options?.requestTimeout || 45000
+        connectTimeout: 5000,
+        requestTimeout: dbConfig.options?.requestTimeout || 30000
       },
       pool: {
         min: process.env.VERCEL ? 0 : 2,                  // 0 on serverless to prevent idle socket leaks, 2 for persistent local dev

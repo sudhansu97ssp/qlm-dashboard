@@ -15,7 +15,7 @@ const api = axios.create({
     'Pragma': 'no-cache',
     'Expires': '0'
   },
-  timeout: 15000
+  timeout: 45000
 });
 
 // Attach Authorization Bearer token to all outgoing requests
