@@ -346,11 +346,6 @@ export default function App() {
       <Sidebar
         activeTab={activeTab}
         onTabChange={(tab) => setActiveTab(tab)}
-        counts={{
-          customers: customers.length,
-          licenses: licenses.length,
-          products: products.length
-        }}
         isCollapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed(prev => !prev)}
         mobileOpen={mobileDrawerOpen}

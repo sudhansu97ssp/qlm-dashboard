@@ -6,7 +6,6 @@ import {
   ListItemButton,
   ListItemIcon,
   ListItemText,
-  Chip,
   IconButton,
   Tooltip,
   Drawer,
@@ -27,16 +26,15 @@ import {
 
 const navItems = [
   { id: 'analytics', label: 'Home', icon: LayoutDashboard },
-  { id: 'customers', label: 'Customer Directory', icon: Users, badgeKey: 'customers' },
-  { id: 'licenses', label: 'License Manager', icon: KeyRound, badgeKey: 'licenses' },
-  { id: 'products', label: 'Products', icon: Package, badgeKey: 'products' },
+  { id: 'customers', label: 'Customer Directory', icon: Users },
+  { id: 'licenses', label: 'License Manager', icon: KeyRound },
+  { id: 'products', label: 'Products', icon: Package },
   { id: 'audit', label: 'Audit Trail', icon: ShieldCheck }
 ];
 
 export default function Sidebar({
   activeTab,
   onTabChange,
-  counts = {},
   isCollapsed = false,
   onToggleCollapse,
   mobileOpen = false,
@@ -180,7 +178,6 @@ export default function Sidebar({
           {navItems.map((item) => {
             const IconComponent = item.icon;
             const isSelected = activeTab === item.id;
-            const count = item.badgeKey ? counts[item.badgeKey] : null;
 
             const buttonContent = (
               <ListItemButton
@@ -219,39 +216,23 @@ export default function Sidebar({
                 </ListItemIcon>
 
                 {(!isCollapsed || isMobile) && (
-                  <>
-                    <ListItemText
-                      primary={item.label}
-                      slotProps={{
-                        primary: {
-                          fontSize: '0.875rem',
-                          fontWeight: isSelected ? 700 : 500,
-                          letterSpacing: '-0.01em'
-                        }
-                      }}
-                    />
-                    {count !== null && count !== undefined && (
-                      <Chip
-                        label={count}
-                        size="small"
-                        sx={{
-                          height: 20,
-                          fontSize: '0.7rem',
-                          fontWeight: 700,
-                          backgroundColor: isSelected ? 'rgba(255, 255, 255, 0.22)' : '#f1f5f9',
-                          color: isSelected ? '#ffffff' : '#475569',
-                          borderRadius: '6px'
-                        }}
-                      />
-                    )}
-                  </>
+                  <ListItemText
+                    primary={item.label}
+                    slotProps={{
+                      primary: {
+                        fontSize: '0.875rem',
+                        fontWeight: isSelected ? 700 : 500,
+                        letterSpacing: '-0.01em'
+                      }
+                    }}
+                  />
                 )}
               </ListItemButton>
             );
 
             if (isCollapsed && !isMobile) {
               return (
-                <Tooltip key={item.id} title={`${item.label}${count !== null && count !== undefined ? ` (${count})` : ''}`} placement="right">
+                <Tooltip key={item.id} title={item.label} placement="right">
                   {buttonContent}
                 </Tooltip>
               );
